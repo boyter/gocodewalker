@@ -2538,3 +2538,37 @@ func TestGitInfoExcludePrecedence(t *testing.T) {
 		})
 	}
 }
+
+func TestIgnoreBinaryFilesKeepsShortText(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"short.txt": "text",
+		"empty.txt": "",
+		"long.txt":  "long text beyond the sample limit",
+		"short.bin": "x\x00",
+	}
+	for name, contents := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(contents), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	queue := make(chan *File, len(files))
+	walker := NewFileWalker(dir, queue)
+	walker.IgnoreBinaryFiles = true
+	walker.IgnoreBinaryFileBytes = 16
+	if err := walker.Start(); err != nil {
+		t.Fatal(err)
+	}
+	got := make(map[string]bool)
+	for file := range queue {
+		got[filepath.Base(file.Location)] = true
+	}
+	for _, name := range []string{"short.txt", "empty.txt", "long.txt"} {
+		if !got[name] {
+			t.Errorf("text file %q was filtered out", name)
+		}
+	}
+	if got["short.bin"] {
+		t.Error("file containing a NUL byte was not filtered out")
+	}
+}
