@@ -78,6 +78,8 @@ but \this\ is / valid\#
 so	is this#
 and this is #3 ok too
  / //
+!
+keep
 `
 
 	// define the example .gitignore file contents for the Match tests
@@ -133,8 +135,8 @@ Documentation/**/p*.pdf
 `
 
 	// define the number of good & bad patterns in the .gitignore above
-	_GITPATTERNS    = 12
-	_GITBADPATTERNS = 4
+	_GITPATTERNS    = 17
+	_GITBADPATTERNS = 1
 
 	// define the number of good & bad patterns in the match .gitignore above
 	_GITMATCHPATTERNS    = 24
@@ -142,7 +144,7 @@ Documentation/**/p*.pdf
 
 	// define the number of good and bad patterns returned when the
 	// gitignore.Parser error handler returns false upon receiving an error
-	_GITPATTERNSFALSE    = 7
+	_GITPATTERNSFALSE    = 16
 	_GITBADPATTERNSFALSE = 1
 
 	// define the base path for a git repository
@@ -163,9 +165,9 @@ Documentation/**/p*.pdf
 		"/\r"
 
 	// define the number of invalid patterns and errors
-	_GITINVALIDERRORS        = 10
+	_GITINVALIDERRORS        = 9
 	_GITINVALIDERRORSFALSE   = 1
-	_GITINVALIDPATTERNS      = 1
+	_GITINVALIDPATTERNS      = 2
 	_GITINVALIDPATTERNSFALSE = 0
 
 	// define the expected number of errors during repository matching
@@ -184,10 +186,7 @@ Documentation/**/p*.pdf
 var (
 	// define the positions of the bad patterns
 	_GITBADPOSITION = []gitignore.Position{
-		{File: "", Line: 17, Column: 19, Offset: 189},
-		{File: "", Line: 18, Column: 14, Offset: 219},
-		{File: "", Line: 19, Column: 8, Offset: 233},
-		{File: "", Line: 20, Column: 8, Offset: 248},
+		{File: "", Line: 28, Column: 2, Offset: 324},
 	}
 
 	// define the positions of the good patterns
@@ -199,11 +198,16 @@ var (
 		{File: "", Line: 12, Column: 1, Offset: 104},
 		{File: "", Line: 13, Column: 1, Offset: 132},
 		{File: "", Line: 15, Column: 1, Offset: 150},
+		{File: "", Line: 17, Column: 1, Offset: 171},
+		{File: "", Line: 18, Column: 1, Offset: 206},
+		{File: "", Line: 19, Column: 1, Offset: 226},
+		{File: "", Line: 20, Column: 1, Offset: 241},
 		{File: "", Line: 22, Column: 1, Offset: 256},
 		{File: "", Line: 23, Column: 1, Offset: 280},
 		{File: "", Line: 25, Column: 1, Offset: 283},
 		{File: "", Line: 26, Column: 1, Offset: 295},
 		{File: "", Line: 27, Column: 1, Offset: 317},
+		{File: "", Line: 29, Column: 1, Offset: 325},
 	}
 
 	// define the token stream for the _GITIGNORE .gitignore
@@ -365,7 +369,14 @@ var (
 		{gitignore.SEPARATOR, "SEPARATOR", "/", 27, 5, 321, 347},
 		{gitignore.EOL, "EOL", "\n", 27, 6, 322, 348},
 
-		{gitignore.EOF, "EOF", "", 28, 1, 323, 350},
+		// 28: ! (missing pattern)
+		{gitignore.NEGATION, "NEGATION", "!", 28, 1, 323, 350},
+		{gitignore.EOL, "EOL", "\n", 28, 2, 324, 351},
+		// 29: keep
+		{gitignore.PATTERN, "PATTERN", "keep", 29, 1, 325, 353},
+		{gitignore.EOL, "EOL", "\n", 29, 5, 329, 357},
+
+		{gitignore.EOF, "EOF", "", 30, 1, 330, 359},
 	}
 
 	// define match tests and their expected results
@@ -637,7 +648,7 @@ hidden/
 	}
 
 	// define the patterns & errors expected during invalid content parsing
-	_GITINVALIDPATTERN = []string{"/my/valid/pattern"}
+	_GITINVALIDPATTERN = []string{"/my/valid/pattern", "** *"}
 	_GITINVALIDERROR   = []error{
 		gitignore.ErrCarriageReturnError,
 		gitignore.ErrCarriageReturnError,
@@ -646,7 +657,6 @@ hidden/
 		gitignore.ErrCarriageReturnError,
 		gitignore.ErrCarriageReturnError,
 		gitignore.ErrCarriageReturnError,
-		gitignore.ErrInvalidPatternError,
 		gitignore.ErrInvalidPatternError,
 		gitignore.ErrCarriageReturnError,
 	}

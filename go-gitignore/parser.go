@@ -221,14 +221,7 @@ func (p *parser) sequence(t *Token) ([]*Token, Error) {
 	case SEPARATOR:
 		return p.separator(t)
 
-	// the path starts with the "any" pattern ("**")
-	case ANY:
-		return p.any(t)
-
-	// the path starts with whitespace, wildcard or a pattern
-	case WHITESPACE:
-		fallthrough
-	case PATTERN:
+	case ANY, WHITESPACE, PATTERN:
 		return p.pattern(t)
 	}
 
@@ -251,15 +244,7 @@ func (p *parser) separator(t *Token) ([]*Token, Error) {
 
 	// what tokens are we allowed to have follow a separator?
 	switch _token.Type {
-	// a separator can be followed by a pattern or
-	// an "any" pattern (i.e. "**")
-	case ANY:
-		_next, _err := p.any(_token)
-		return append(_tokens, _next...), _err
-
-	case WHITESPACE:
-		fallthrough
-	case PATTERN:
+	case ANY, WHITESPACE, PATTERN:
 		_next, _err := p.pattern(_token)
 		return append(_tokens, _next...), _err
 
@@ -284,101 +269,51 @@ func (p *parser) separator(t *Token) ([]*Token, Error) {
 	return _tokens, p.err(ErrInvalidPatternError)
 } // separator()
 
-// any attempts to retrieve a valid sequence of tokens that may appear
-// after the any '**' Token t. An Error is returned if the sequence if
-// tokens is not valid, or if there is an error extracting tokens from the
-// input stream.
-func (p *parser) any(t *Token) ([]*Token, Error) {
-	// build the list of tokens that may appear after "any" (i.e. "**")
-	_tokens := []*Token{t}
-	_token, _err := p.next()
-	if _err != nil {
-		return _tokens, _err
-	}
-
-	// what tokens are we allowed to have follow an "any" symbol?
-	switch _token.Type {
-	// an "any" token may only be followed by a separator
-	case SEPARATOR:
-		_next, _err := p.separator(_token)
-		return append(_tokens, _next...), _err
-
-	// whitespace is acceptable if it takes us to the end of the line
-	case WHITESPACE:
-		return _tokens, p.eol()
-
-	// if we encounter end of line or file we are done
-	case EOL:
-		fallthrough
-	case EOF:
-		return _tokens, nil
-	}
-
-	// any other token is invalid
-	p.undo(_token)
-	return _tokens, p.err(ErrInvalidPatternError)
-} // any()
-
-// pattern attempts to retrieve a valid sequence of tokens that may appear
-// after the path pattern Token t. An Error is returned if the sequence if
-// tokens is not valid, or if there is an error extracting tokens from the
-// input stream.
+// pattern combines tokens up to the next slash. Git treats consecutive
+// stars as ordinary wildcards unless they fill an entire path component.
 func (p *parser) pattern(t *Token) ([]*Token, Error) {
-	// build the list of tokens that may appear after a pattern
-	_tokens := []*Token{t}
-	_token, _err := p.next()
-	if _err != nil {
-		return _tokens, _err
+	var spaces []rune
+	for {
+		next, err := p.next()
+		if err != nil {
+			return nil, err
+		}
+
+		switch next.Type {
+		case WHITESPACE:
+			// Wait for the next token before trimming trailing spaces.
+			spaces = next.Word
+			continue
+		case ANY, PATTERN:
+			// A run of stars lexes as pairs (ANY) and possibly one final "*".
+			if t.Type != ANY || len(spaces) > 0 || (next.Type == PATTERN && next.Token() != "*") {
+				t.Type = PATTERN
+			}
+			t.Word = append(t.Word, spaces...)
+			t.Word = append(t.Word, next.Word...)
+			spaces = nil
+		case SEPARATOR, EOL, EOF:
+			// Git trims unescaped ASCII spaces at end of line, never tabs.
+			if next.Type != SEPARATOR {
+				for len(spaces) > 0 && spaces[len(spaces)-1] == _SPACE {
+					spaces = spaces[:len(spaces)-1]
+				}
+			}
+			if len(spaces) > 0 {
+				t.Word = append(t.Word, spaces...)
+				t.Type = PATTERN
+			}
+			if next.Type == SEPARATOR {
+				rest, err := p.separator(next)
+				return append([]*Token{t}, rest...), err
+			}
+			return []*Token{t}, nil
+		default:
+			p.undo(next)
+			return nil, p.err(ErrInvalidPatternError)
+		}
 	}
-
-	// what tokens are we allowed to have follow a pattern?
-	var _next []*Token
-	switch _token.Type {
-	case SEPARATOR:
-		_next, _err = p.separator(_token)
-		return append(_tokens, _next...), _err
-
-	case WHITESPACE:
-		fallthrough
-	case PATTERN:
-		_next, _err = p.pattern(_token)
-		return append(_tokens, _next...), _err
-
-	// if we encounter end of line or file we are done
-	case EOL:
-		fallthrough
-	case EOF:
-		return _tokens, nil
-	}
-
-	// any other token is invalid
-	p.undo(_token)
-	return _tokens, p.err(ErrInvalidPatternError)
 } // pattern()
-
-// eol attempts to consume the next Lexer token to read the end of line or end
-// of file. If a EOL or EOF is not reached , eol will return an error.
-func (p *parser) eol() Error {
-	// are we at the end of the line?
-	_token, _err := p.next()
-	if _err != nil {
-		return _err
-	}
-
-	// have we encountered whitespace only?
-	switch _token.Type {
-	// if we're at the end of the line or file, we're done
-	case EOL:
-		fallthrough
-	case EOF:
-		p.undo(_token)
-		return nil
-	}
-
-	// otherwise, we have an invalid pattern
-	p.undo(_token)
-	return p.err(ErrInvalidPatternError)
-} // eol()
 
 // next returns the next token from the Lexer, or an error if there is a
 // problem reading from the input stream.

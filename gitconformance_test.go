@@ -185,6 +185,27 @@ func gitConformanceCases() []gitConformanceCase {
 			},
 		},
 		{
+			// Only a whole component of stars can cross a directory boundary.
+			Name:      "consecutive stars within components",
+			GitIgnore: map[string]string{"": "lib/**.go\n**/pre**post.txt\nlogs/***/out\n**/a ** b\n"},
+			Files: []string{
+				"lib/a.go", "lib/sub/b.go", "other/c.go",
+				"prepost.txt", "sub/pre-mid-post.txt", "pre/mid/post.txt",
+				"logs/out", "logs/sub/dir/out", "sub/a name b", "sub/a name c",
+			},
+		},
+		{
+			Name:      "consecutive stars in a negation",
+			GitIgnore: map[string]string{"": "*.go\n!lib/**.go\n"},
+			Files:     []string{"lib/a.go", "lib/sub/b.go", "other/c.go"},
+		},
+		{
+			// A trailing tab is literal, even when followed by ignored spaces.
+			Name:      "consecutive stars and trailing tabs",
+			GitIgnore: map[string]string{"": "**/a**.py\t  \n*.go\n!keep.go\t\n**/b**.py  \n"},
+			Files:     []string{"a.py", "sub/abc.py", "keep.go", "sub/b.py"},
+		},
+		{
 			// character classes and escaped globs, where the fast paths in this
 			// library either apply or deliberately fall back to fnmatch
 			Name:      "classes and escapes",
