@@ -172,7 +172,7 @@ func parse(t *testing.T, test *parsetest) {
 				//		  removal of whitespace
 				//		- only do this check for non-comments
 				if !strings.HasPrefix(_expected, "#") {
-					_new := strings.TrimRight(_expected, " \t")
+					_new := strings.TrimRight(_expected, " ")
 					if _new == _got {
 						continue
 					}

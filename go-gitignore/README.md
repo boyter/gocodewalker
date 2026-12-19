@@ -77,7 +77,7 @@ Two consecutive asterisks `**` in patterns matched against full pathname may hav
 
 * A slash followed by two consecutive asterisks then a slash matches zero or more directories. For example, `a/**/b` matches `a/b`, `a/x/b`, `a/x/y/b` and so on.
 
-* Other consecutive asterisks are considered invalid.
+* Consecutive asterisks within a name act like an ordinary `*`. For example, `lib/**.go` matches `lib/main.go` but not `lib/sub/main.go`.
 
 ## Installation
 
